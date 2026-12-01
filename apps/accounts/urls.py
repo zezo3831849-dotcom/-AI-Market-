@@ -8,4 +8,5 @@ urlpatterns = [
     path('logout/', views.logout_view, name='logout'),
     path('users/', views.users_list_view, name='users_list'),
     path('users/add/', views.user_create_view, name='user_create'),
+    path('users/<int:user_id>/edit/', views.user_edit_view, name='user_edit'),
 ]

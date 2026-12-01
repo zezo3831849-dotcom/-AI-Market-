@@ -1,7 +1,6 @@
 // Service Worker for AI-Powered Market Manager PWA
 const CACHE_NAME = 'market-manager-cache-v1';
 const STATIC_ASSETS = [
-    '/',
     '/static/css/custom.css',
     '/static/js/app.js',
     '/static/manifest.json'

@@ -93,5 +93,31 @@
             </tbody>
         </table>
     </div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-3 border-top">
+        <div class="text-muted small">
+            إجمالي {{ total_batches }} دفعة
+            {% if page_obj.has_other_pages %} — صفحة {{ page_obj.number }} من {{ page_obj.paginator.num_pages }}{% endif %}
+        </div>
+        {% if page_obj.has_other_pages %}
+        <nav>
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item {% if not page_obj.has_previous %}disabled{% endif %}">
+                    <a class="page-link" href="?{% if filter_type %}filter={{ filter_type }}&{% endif %}page={% if page_obj.has_previous %}{{ page_obj.previous_page_number }}{% else %}1{% endif %}">السابق</a>
+                </li>
+                {% for num in page_obj.paginator.page_range %}
+                    {% if num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+                    <li class="page-item {% if num == page_obj.number %}active{% endif %}">
+                        <a class="page-link" href="?{% if filter_type %}filter={{ filter_type }}&{% endif %}page={{ num }}">{{ num }}</a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+                <li class="page-item {% if not page_obj.has_next %}disabled{% endif %}">
+                    <a class="page-link" href="?{% if filter_type %}filter={{ filter_type }}&{% endif %}page={% if page_obj.has_next %}{{ page_obj.next_page_number }}{% else %}{{ page_obj.paginator.num_pages }}{% endif %}">التالي</a>
+                </li>
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
 </div>
 {% endblock %}

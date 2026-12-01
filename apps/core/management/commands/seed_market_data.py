@@ -15,6 +15,21 @@ from apps.intelligence.models import CalendarEvent
 from apps.intelligence.services import run_complete_ai_pipeline
 
 
+
+def _pw(env_name, demo_default, username):
+    """Initial password for a seeded account: from the environment; the old demo password only in DEBUG
+    (local demo); otherwise a random one printed once. Existing accounts are never touched."""
+    import os, secrets
+    from django.conf import settings
+    value = os.environ.get(env_name)
+    if value:
+        return value
+    if settings.DEBUG:
+        return demo_default
+    value = secrets.token_urlsafe(12)
+    print(f"[SECURITY] Initial password for '{username}': {value}  (shown once, change it after first login)")
+    return value
+
 class Command(BaseCommand):
     help = "Seeds comprehensive realistic test data for AI-Powered Market Manager"
 
@@ -45,10 +60,10 @@ class Command(BaseCommand):
             }
         )
         if created:
-            admin_user.set_password('admin1234')
+            admin_user.set_password(_pw('MM_ADMIN_PASSWORD', 'admin1234', 'admin'))
             admin_user.save()
 
-        cashier_user, _ = User.objects.get_or_create(
+        cashier_user, cashier_created = User.objects.get_or_create(
             username='cashier1',
             defaults={
                 'first_name': 'أحمد',
@@ -56,10 +71,11 @@ class Command(BaseCommand):
                 'role': 'CASHIER',
             }
         )
-        cashier_user.set_password('cashier123')
-        cashier_user.save()
+        if cashier_created:
+            cashier_user.set_password(_pw('MM_CASHIER_PASSWORD', 'cashier123', 'cashier1'))
+            cashier_user.save()
 
-        accountant_user, _ = User.objects.get_or_create(
+        accountant_user, accountant_created = User.objects.get_or_create(
             username='accountant',
             defaults={
                 'first_name': 'سارة',
@@ -67,8 +83,9 @@ class Command(BaseCommand):
                 'role': 'ACCOUNTANT',
             }
         )
-        accountant_user.set_password('acc1234')
-        accountant_user.save()
+        if accountant_created:
+            accountant_user.set_password(_pw('MM_ACCOUNTANT_PASSWORD', 'acc1234', 'accountant'))
+            accountant_user.save()
 
         # 3. Warehouses
         main_wh, _ = Warehouse.objects.get_or_create(

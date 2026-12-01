@@ -40,7 +40,7 @@
         <!-- Products Grid -->
         <div id="productsGrid" class="product-grid">
             {% for prod in products %}
-            <div class="pos-product-card" data-id="{{ prod.id }}" data-category="{{ prod.category_id }}" data-name="{{ prod.name }}" data-barcode="{{ prod.barcode }}" data-code="{{ prod.code }}" data-price="{{ prod.sale_price }}" data-cost="{{ prod.default_cost_price }}" data-stock="{{ prod.total_stock }}" data-unit="{{ prod.get_unit_display }}" onclick="Cart.addItem({{ prod.id }}, '{{ prod.name|escapejs }}', {{ prod.sale_price }}, {{ prod.default_cost_price }}, {{ prod.total_stock }})">
+            <div class="pos-product-card" data-id="{{ prod.id }}" data-category="{{ prod.category_id }}" data-name="{{ prod.name }}" data-barcode="{{ prod.barcode|default_if_none:'' }}" data-code="{{ prod.code }}" data-price="{{ prod.sale_price }}" data-cost="{{ prod.default_cost_price }}" data-stock="{{ prod.total_stock }}" data-unit="{{ prod.get_unit_display }}" onclick="Cart.addItem({{ prod.id }}, '{{ prod.name|escapejs }}', {{ prod.sale_price }}, {{ prod.default_cost_price }}, {{ prod.total_stock }})">
                 <div>
                     <div class="d-flex justify-content-between align-items-start mb-1">
                         <span class="badge bg-light text-muted border" style="font-size: 0.7rem;">{{ prod.code }}</span>
@@ -187,6 +187,12 @@ const Cart = {
 
     addItem(productId, name, salePrice, costPrice, stock) {
         const existing = this.items.find(i => i.product_id === productId);
+        const maxStock = parseFloat(stock);
+        const have = existing ? existing.quantity : 0;
+        if (!(maxStock > have)) {
+            OfflineManager.showToast('المخزون غير كافٍ', `'${name}' المتاح ${maxStock} فقط.`, 'warning');
+            return false;
+        }
         if (existing) {
             existing.quantity += 1;
         } else {
@@ -200,11 +206,20 @@ const Cart = {
             });
         }
         this.render();
+        return true;
+    },
+
+    esc(t) {
+        return String(t).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
     },
 
     updateQty(productId, delta) {
         const item = this.items.find(i => i.product_id === productId);
         if (!item) return;
+        if (delta > 0 && item.quantity + delta > item.stock) {
+            OfflineManager.showToast('المخزون غير كافٍ', `'${item.name}' المتاح ${item.stock} فقط.`, 'warning');
+            return;
+        }
         item.quantity += delta;
         if (item.quantity <= 0) {
             this.removeItem(productId);
@@ -231,7 +246,9 @@ const Cart = {
             cogs += i.quantity * i.cost_price;
         });
 
-        const discountInput = parseFloat(document.getElementById('cartDiscount').value || 0);
+        let discountInput = parseFloat(document.getElementById('cartDiscount').value || 0);
+        if (!(discountInput >= 0)) discountInput = 0;
+        if (discountInput > subtotal) discountInput = subtotal;
         const total = Math.max(subtotal - discountInput, 0);
         const grossProfit = total - cogs;
         const marginPct = total > 0 ? ((grossProfit / total) * 100).toFixed(1) : 0;
@@ -261,7 +278,7 @@ const Cart = {
         container.innerHTML = this.items.map(i => `
             <div class="cart-item-row">
                 <div style="flex: 1; min-width: 0;">
-                    <div class="fw-bold small text-truncate">${i.name}</div>
+                    <div class="fw-bold small text-truncate">${Cart.esc(i.name)}</div>
                     <div class="text-muted" style="font-size: 0.75rem;">${i.unit_price.toFixed(2)} {{ system_settings.currency }}</div>
                 </div>
                 <div class="d-flex align-items-center gap-1 mx-2">
@@ -355,7 +372,7 @@ const Cart = {
 
         document.getElementById('recItemsBody').innerHTML = this.items.map(i => `
             <tr>
-                <td>${i.name}</td>
+                <td>${Cart.esc(i.name)}</td>
                 <td class="text-center">${i.quantity}</td>
                 <td class="text-end">${i.unit_price.toFixed(2)}</td>
                 <td class="text-end">${(i.quantity * i.unit_price).toFixed(2)}</td>
@@ -374,29 +391,97 @@ document.addEventListener('DOMContentLoaded', () => {
     const categoryBtns = document.querySelectorAll('.category-btn');
     const productCards = document.querySelectorAll('.pos-product-card');
 
-    // Barcode Auto Enter
-    scannerInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            const barcodeVal = scannerInput.value.trim();
-            if (!barcodeVal) return;
-
-            let matched = false;
-            productCards.forEach(card => {
-                if (card.dataset.barcode === barcodeVal || card.dataset.code.toLowerCase() === barcodeVal.toLowerCase()) {
-                    card.click();
-                    matched = true;
-                }
-            });
-
-            if (matched) {
-                scannerInput.value = '';
-            } else {
-                OfflineManager.showToast('الباركود غير موجود', `لم يتم العثور على منتج بالباركود: ${barcodeVal}`, 'warning');
-                scannerInput.select();
+    // Barcode / QR scanner (USB keyboard-wedge scanners type the code then press Enter, sometimes Tab)
+    function normalize(raw) {
+        // remove control chars, prefix/suffix junk and whitespace
+        return raw.replace(/[\u0000-\u001f\u007f\u200e\u200f\ufeff]/g, '').trim();
+    }
+    function candidates(raw) {
+        const out = [raw];
+        // Arabic-Indic digits typed by an Arabic keyboard layout
+        const ar = raw.replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660)
+                      .replace(/[\u06f0-\u06f9]/g, d => d.charCodeAt(0) - 0x6f0);
+        out.push(ar);
+        // QR payloads: JSON {"barcode"/"code"/"sku"}, URL ?code=... or last path segment, "key:value"
+        try {
+            const j = JSON.parse(raw);
+            ['barcode', 'code', 'sku', 'id'].forEach(k => { if (j && j[k]) out.push(String(j[k])); });
+        } catch (e) {}
+        try {
+            const u = new URL(raw);
+            ['barcode', 'code', 'sku'].forEach(k => { const v = u.searchParams.get(k); if (v) out.push(v); });
+            const seg = u.pathname.split('/').filter(Boolean).pop();
+            if (seg) out.push(decodeURIComponent(seg));
+        } catch (e) {}
+        const kv = raw.match(/(?:barcode|code|sku)\s*[:=]\s*([^\s,;|]+)/i);
+        if (kv) out.push(kv[1]);
+        // leading zeros dropped / added by the scanner (UPC-A vs EAN-13)
+        if (/^\d+$/.test(ar)) { out.push(ar.replace(/^0+/, '')); out.push(ar.padStart(13, '0')); }
+        return [...new Set(out.filter(Boolean).map(x => x.toLowerCase()))];
+    }
+    function findCard(raw) {
+        const cands = candidates(raw);
+        for (const c of cands) {
+            for (const card of productCards) {
+                const bc = (card.dataset.barcode || '').toLowerCase();
+                const cd = (card.dataset.code || '').toLowerCase();
+                const bcNoZero = bc.replace(/^0+/, '');
+                if ((bc && bc !== 'none' && (bc === c || bcNoZero === c.replace(/^0+/, ''))) || cd === c) return card;
             }
         }
+        return null;
+    }
+    function logScan(code, status, card, notes) {
+        fetch('/sales/api/barcode-event/', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+            body: JSON.stringify({barcode: code, status: status, product_id: card ? card.dataset.id : null, notes: notes || ''})
+        }).catch(() => {});
+    }
+    function beep(ok) {
+        try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const o = ctx.createOscillator(); o.frequency.value = ok ? 1200 : 300;
+            o.connect(ctx.destination); o.start(); setTimeout(() => { o.stop(); ctx.close(); }, ok ? 80 : 300);
+        } catch (e) {}
+    }
+    function handleScan() {
+        const raw = normalize(scannerInput.value);
+        scannerInput.value = '';
+        if (!raw) return;
+        const card = findCard(raw);
+        if (card) {
+            const added = card.click ? Cart.addItem(
+                parseInt(card.dataset.id), card.dataset.name, card.dataset.price,
+                card.dataset.cost, card.dataset.stock) : false;
+            beep(added !== false);
+            if (added === false) logScan(raw, 'UNMATCHED', card, 'ممسوح لكن المخزون غير كافٍ');
+        } else {
+            beep(false);
+            OfflineManager.showToast('الباركود غير موجود', `لم يتم العثور على منتج بالباركود: ${raw}`, 'warning');
+            logScan(raw, 'UNMATCHED', null, 'باركود غير مسجل');
+        }
+        scannerInput.focus();
+    }
+    scannerInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === 'Tab') {
+            if (e.key === 'Tab' && !scannerInput.value.trim()) return;
+            e.preventDefault();
+            handleScan();
+        }
     });
+    // Keep the scanner field focused so a scan always lands in it (unless the cashier is typing in another field)
+    const typingIn = el => el && el !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && el !== scannerInput;
+    document.addEventListener('click', () => setTimeout(() => {
+        if (!typingIn(document.activeElement) && !document.querySelector('.modal.show')) scannerInput.focus();
+    }, 0));
+    // A scan typed while focus is elsewhere (e.g. after clicking the page): redirect printable keys
+    document.addEventListener('keydown', (e) => {
+        if (typingIn(document.activeElement) || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (document.querySelector('.modal.show')) return;
+        if (e.key.length === 1 && document.activeElement !== scannerInput) scannerInput.focus();
+    });
+    scannerInput.focus();
 
     // Product search filter
     searchInput.addEventListener('input', (e) => {

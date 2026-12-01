@@ -13,6 +13,9 @@ urlpatterns = [
     path('counts/', views.inventory_counts_view, name='counts_list'),
     path('counts/new/', views.inventory_count_create_view, name='count_create'),
     path('counts/<int:pk>/', views.inventory_count_detail_view, name='count_detail'),
+    path('price-check/', views.price_check_view, name='price_check'),
+    path('api/price-scan/', views.api_price_scan, name='api_price_scan'),
+    path('price-interest/', views.price_interest_view, name='price_interest'),
     path('barcodes/', views.barcode_events_view, name='barcode_events'),
     path('categories/', views.categories_view, name='categories_list'),
 ]

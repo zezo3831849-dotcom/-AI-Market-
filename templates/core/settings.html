@@ -57,6 +57,32 @@
                 </div>
             </div>
 
+            <!-- Price-interest tracking thresholds (manager only, this whole page is manager only) -->
+            <div class="col-12 mt-4 pt-3 border-top">
+                <h6 class="fw-bold text-primary mb-1"><i class="bi bi-eye"></i> تحليل مشاهدات الأسعار مقابل المبيعات</h6>
+                <p class="text-muted mb-3" style="font-size: 0.72rem;">الأرقام دي بتتحكم في صفحة "مشاهدات الأسعار مقابل المبيعات" ومتاح تعديلها للمدير فقط من هنا.</p>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">فترة التحليل (أيام)</label>
+                        <input type="number" name="price_interest_days" class="form-control" value="{{ settings.price_interest_days }}" min="1" max="365" required>
+                        <small class="text-muted" style="font-size: 0.72rem;">المشاهدات والمبيعات بتتحسب على آخر كام يوم.</small>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">أقل عدد مشاهدات قبل الحكم</label>
+                        <input type="number" name="price_interest_min_views" class="form-control" value="{{ settings.price_interest_min_views }}" min="1" required>
+                        <small class="text-muted" style="font-size: 0.72rem;">منتج مشاهداته أقل من كده يظهر "بيانات قليلة" وميتحسبش مشتبه فيه.</small>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">نسبة المقارنة بمتوسط التصنيف (%)</label>
+                        <div class="input-group">
+                            <input type="number" name="price_interest_conv_factor" class="form-control" value="{{ settings.price_interest_conv_factor }}" min="1" max="100" required>
+                            <span class="input-group-text">%</span>
+                        </div>
+                        <small class="text-muted" style="font-size: 0.72rem;">لو تحويل المنتج أقل من النسبة دي من متوسط تصنيفه يتحسب "السعر غالبًا مش عاجب".</small>
+                    </div>
+                </div>
+            </div>
+
             <div class="col-12 mt-3">
                 <div class="form-check form-switch">
                     <input class="form-check-input" type="checkbox" name="offline_sync_enabled" id="offlineCheck" {% if settings.offline_sync_enabled %}checked{% endif %}>

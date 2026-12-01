@@ -5,7 +5,10 @@ from datetime import timedelta
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.http import HttpResponse, JsonResponse, FileResponse
+from django.http import HttpResponse, JsonResponse, FileResponse, Http404
+from django.conf import settings as dj_settings
+from django.utils._os import safe_join
+from django.core.exceptions import SuspiciousFileOperation
 from django.utils import timezone
 from django.db.models import Sum, Count, Q, F, Value, DecimalField
 from django.db.models.functions import TruncDate, Coalesce
@@ -17,6 +20,29 @@ from apps.inventory.models import Product, ProductBatch
 from apps.sales.models import Sale, SaleItem, Return
 from apps.expenses.models import OperatingExpense, ExpenseCategory
 from apps.intelligence.models import AIRecommendation
+
+
+def _js(value):
+    """JSON for embedding inside a <script> block: '<', '>' and '&' are escaped so data can never close the tag."""
+    return json.dumps(value).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
+
+
+@login_required
+def protected_media(request, path):
+    """Uploaded files (expense receipts) are served only to logged-in users with expense access."""
+    user = request.user
+    if not (user.is_active and user.can_manage_expenses):
+        raise Http404
+    try:
+        full = safe_join(dj_settings.MEDIA_ROOT, path)
+    except (SuspiciousFileOperation, ValueError):
+        raise Http404
+    if not os.path.isfile(full):
+        raise Http404
+    resp = FileResponse(open(full, 'rb'))
+    resp['X-Content-Type-Options'] = 'nosniff'
+    resp['Content-Disposition'] = 'inline'
+    return resp
 
 
 @login_required
@@ -103,12 +129,12 @@ def dashboard_view(request):
     context = {
         'settings': settings_obj,
         'finance': finance,
-        'chart_dates_json': json.dumps(chart_dates),
-        'chart_sales_json': json.dumps(chart_sales),
-        'chart_profit_json': json.dumps(chart_profit),
-        'chart_expenses_json': json.dumps(chart_expenses),
-        'donut_labels_json': json.dumps(donut_labels),
-        'donut_values_json': json.dumps(donut_values),
+        'chart_dates_json': _js(chart_dates),
+        'chart_sales_json': _js(chart_sales),
+        'chart_profit_json': _js(chart_profit),
+        'chart_expenses_json': _js(chart_expenses),
+        'donut_labels_json': _js(donut_labels),
+        'donut_values_json': _js(donut_values),
         'top_products': top_products,
         'low_stock_products': low_stock_products,
         'near_expiry_batches': near_expiry_batches,
@@ -176,9 +202,16 @@ def system_settings_view(request):
         settings_obj.phone = request.POST.get('phone', settings_obj.phone)
         settings_obj.address = request.POST.get('address', settings_obj.address)
         settings_obj.currency = request.POST.get('currency', settings_obj.currency)
-        settings_obj.min_profit_margin_percent = Decimal(request.POST.get('min_profit_margin_percent', '15.0'))
-        settings_obj.default_low_stock_limit = int(request.POST.get('default_low_stock_limit', 10))
-        settings_obj.near_expiry_days = int(request.POST.get('near_expiry_days', 30))
+        try:
+            settings_obj.min_profit_margin_percent = max(Decimal('0'), Decimal(request.POST.get('min_profit_margin_percent', '15.0')))
+            settings_obj.default_low_stock_limit = max(0, int(request.POST.get('default_low_stock_limit', 10)))
+            settings_obj.near_expiry_days = max(1, int(request.POST.get('near_expiry_days', 30)))
+            settings_obj.price_interest_days = max(1, min(int(request.POST.get('price_interest_days', 7)), 365))
+            settings_obj.price_interest_min_views = max(1, int(request.POST.get('price_interest_min_views', 10)))
+            settings_obj.price_interest_conv_factor = max(1, min(int(request.POST.get('price_interest_conv_factor', 50)), 100))
+        except (ValueError, TypeError):
+            messages.error(request, 'قيمة رقمية غير صحيحة. لم يتم حفظ الإعدادات.')
+            return render(request, 'core/settings.html', {'settings': settings_obj})
         settings_obj.offline_sync_enabled = 'offline_sync_enabled' in request.POST
         settings_obj.save()
 
@@ -226,7 +259,10 @@ def quick_search_api(request):
         return JsonResponse({'results': []})
 
     products = Product.objects.filter(name__icontains=query)[:5]
-    sales = Sale.objects.filter(invoice_number__icontains=query)[:5]
+    sales = Sale.objects.filter(invoice_number__icontains=query)
+    if not request.user.is_admin_or_manager:
+        sales = sales.filter(cashier=request.user)  # cashiers only find their own invoices
+    sales = sales[:5]
 
     results = []
     for p in products:

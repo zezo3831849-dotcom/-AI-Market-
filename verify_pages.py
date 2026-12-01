@@ -51,7 +51,6 @@ pages = [
     ('/suppliers/special-deals/', 'الصفقات الاستثنائية'),
     ('/suppliers/schedules/', 'مواعيد وجداول زيارات الموردين'),
     ('/intelligence/', 'مركز الذكاء الاصطناعي'),
-    ('/intelligence/forecasts/', 'التنبؤ بالطلب'),
     ('/intelligence/smart-offers/', 'العروض والخصومات الذكية'),
     ('/intelligence/anomalies/', 'رصد الشذوذ والتنبيهات الرقابية'),
     ('/intelligence/calendar/', 'التقويم الذكي'),

@@ -1,6 +1,7 @@
 import uuid
 from decimal import Decimal
 from django.db import transaction
+from django.db.models import Sum
 from django.utils import timezone
 from apps.inventory.models import Product, ProductBatch, InventoryMovement, Warehouse, BarcodeEvent
 from apps.core.models import AuditLog
@@ -9,6 +10,13 @@ from .models import Sale, SaleItem, Return, ReturnItem, SyncOperation
 
 class InsufficientStockError(Exception):
     pass
+
+
+import os as _os
+try:
+    CASHIER_MAX_DISCOUNT_PCT = Decimal(_os.environ.get('MM_CASHIER_MAX_DISCOUNT_PCT', '20'))
+except Exception:
+    CASHIER_MAX_DISCOUNT_PCT = Decimal('20')
 
 
 def process_sale(cashier, items_data, customer_name='عميل نقدي', discount_amount=Decimal('0.00'), payment_method='CASH', client_uuid=None, is_offline=False, notes=''):
@@ -28,7 +36,36 @@ def process_sale(cashier, items_data, customer_name='عميل نقدي', discoun
     if existing:
         return existing, False, "عملية مكررة تم تسجيلها بالفعل"
 
-    discount_amount = Decimal(str(discount_amount or 0))
+    try:
+        discount_amount = Decimal(str(discount_amount or 0))
+    except Exception:
+        raise ValueError("قيمة الخصم غير صحيحة")
+    if not discount_amount.is_finite() or discount_amount < 0:
+        raise ValueError("قيمة الخصم غير صحيحة أو سالبة")
+    if not items_data:
+        raise ValueError("السلة فارغة")
+
+    # Validate every line before touching the database
+    clean_items = []
+    for raw in items_data:
+        try:
+            qty_v = Decimal(str(raw.get('quantity')))
+            pid = int(raw.get('product_id'))
+        except Exception:
+            raise ValueError("بيانات صنف غير صحيحة في الفاتورة")
+        if not qty_v.is_finite() or qty_v <= 0:
+            raise ValueError("كمية الصنف يجب أن تكون أكبر من صفر")
+        prod_v = Product.objects.filter(id=pid, is_active=True).first()
+        if not prod_v:
+            raise ValueError("منتج غير موجود أو غير نشط")
+        if prod_v.unit in ('piece', 'box', 'pack') and qty_v != qty_v.to_integral_value():
+            raise ValueError(f"الكمية لازم تكون عدد صحيح للمنتج '{prod_v.name}'")
+        clean_items.append({**raw, 'product_id': pid, 'quantity': qty_v})
+    items_data = clean_items
+
+    # Price overrides from the client are honored for managers only;
+    # cashiers always sell at the database price.
+    allow_price_override = getattr(cashier, 'is_admin_or_manager', False)
 
     with transaction.atomic():
         # Generate Invoice Number
@@ -60,10 +97,22 @@ def process_sale(cashier, items_data, customer_name='عميل نقدي', discoun
             custom_price = item.get('unit_price')
 
             product = Product.objects.select_for_update().get(id=product_id)
-            unit_price = Decimal(str(custom_price)) if custom_price is not None else product.sale_price
+            if custom_price is not None and allow_price_override:
+                unit_price = Decimal(str(custom_price))
+                if unit_price < 0:
+                    raise ValueError("سعر البيع لا يمكن أن يكون سالباً")
+            else:
+                unit_price = product.sale_price
+
+            # Verify sufficient stock before deducting (never sell into negative)
+            batches = product.batches.filter(current_quantity__gt=0).order_by('received_date', 'id')
+            available_qty = batches.aggregate(total=Sum('current_quantity'))['total'] or Decimal('0')
+            if available_qty < qty:
+                raise InsufficientStockError(
+                    f"الكمية المطلوبة من '{product.name}' ({qty}) أكبر من الرصيد المتاح ({available_qty})"
+                )
 
             # Allocate from available batches (FIFO)
-            batches = product.batches.filter(current_quantity__gt=0).order_by('received_date', 'id')
             remaining_to_deduct = qty
 
             allocated_batches = []
@@ -73,10 +122,6 @@ def process_sale(cashier, items_data, customer_name='عميل نقدي', discoun
                 deduct_qty = min(b.current_quantity, remaining_to_deduct)
                 allocated_batches.append((b, deduct_qty, b.cost_price))
                 remaining_to_deduct -= deduct_qty
-
-            # If not enough batch stock, use default product cost for remainder
-            if remaining_to_deduct > 0:
-                allocated_batches.append((None, remaining_to_deduct, product.default_cost_price))
 
             for batch, batch_qty, unit_cost in allocated_batches:
                 if batch:
@@ -129,6 +174,10 @@ def process_sale(cashier, items_data, customer_name='عميل نقدي', discoun
                         notes=f"بيع ناجح - فاتورة {sale.invoice_number}"
                     )
 
+        if discount_amount > subtotal:
+            raise ValueError("الخصم أكبر من إجمالي الفاتورة")
+        if not allow_price_override and discount_amount > subtotal * CASHIER_MAX_DISCOUNT_PCT / Decimal('100'):
+            raise ValueError(f"الخصم أكبر من الحد المسموح للكاشير ({CASHIER_MAX_DISCOUNT_PCT}% من الفاتورة). محتاج موافقة المدير.")
         total_amount = max(subtotal - discount_amount, Decimal('0.00'))
         gross_profit = total_amount - total_cogs
 
@@ -159,6 +208,18 @@ def process_return(cashier, original_sale_id, items_to_return, reason=''):
     """
     with transaction.atomic():
         sale = Sale.objects.filter(id=original_sale_id).first() if original_sale_id else None
+
+        # Snapshot of what was actually sold, for validation
+        sold_map = {}
+        if sale:
+            for si in sale.items.all():
+                entry = sold_map.setdefault(si.product_id, {'qty': Decimal('0'), 'price': si.unit_price})
+                entry['qty'] += si.quantity
+            # Security: subtract quantities already returned against this sale
+            for ri in ReturnItem.objects.filter(return_record__sale=sale):
+                if ri.product_id in sold_map:
+                    sold_map[ri.product_id]['qty'] -= ri.quantity
+
         date_str = timezone.now().strftime("%Y%m%d")
         last_ret = Return.objects.filter(return_number__startswith=f"RET-{date_str}").count()
         return_number = f"RET-{date_str}-{(last_ret + 1):04d}"
@@ -181,6 +242,22 @@ def process_return(cashier, original_sale_id, items_to_return, reason=''):
             condition = itm.get('condition', 'SELLABLE')
             batch_id = itm.get('batch_id')
             batch = ProductBatch.objects.filter(id=batch_id).first() if batch_id else None
+
+            # Validate the return against the original sale
+            if sale:
+                sold = sold_map.get(product.id)
+                if not sold:
+                    raise ValueError(f"المنتج '{product.name}' لم يكن ضمن الفاتورة الأصلية")
+                if qty > sold['qty']:
+                    raise ValueError(
+                        f"كمية المرتجع من '{product.name}' ({qty}) أكبر من الكمية المباعة ({sold['qty']})"
+                    )
+                if unit_price > sold['price']:
+                    raise ValueError(
+                        f"سعر المرتجع من '{product.name}' ({unit_price}) أعلى من سعر البيع الأصلي ({sold['price']})"
+                    )
+            if qty <= 0 or unit_price < 0:
+                raise ValueError("قيم المرتجع غير صحيحة")
 
             item_refund = qty * unit_price
             total_refund += item_refund
@@ -220,7 +297,7 @@ def process_return(cashier, original_sale_id, items_to_return, reason=''):
         return_obj.save()
 
         if sale:
-            sale.status = 'PARTIAL_REFUND'
+            sale.status = 'REFUNDED' if total_refund >= sale.total_amount else 'PARTIAL_REFUND'
             sale.save(update_fields=['status'])
 
         AuditLog.objects.create(

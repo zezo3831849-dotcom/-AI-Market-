@@ -250,6 +250,13 @@ const CommandPalette = {
 };
 
 // CSRF Token Helper
+function escapeHtmlSafe(str) {
+    if (str === null || str === undefined) return '';
+    const p = document.createElement('p');
+    p.textContent = String(str);
+    return p.innerHTML;
+}
+
 function getCsrfToken() {
     let cookieValue = null;
     if (document.cookie && document.cookie !== '') {
@@ -861,12 +868,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     const data = await res.json();
                     if (data.results && data.results.length > 0) {
                         searchDropdown.innerHTML = data.results.map(r => `
-                            <a href="${r.url}" class="dropdown-item py-2 border-bottom">
+                            <a href="${escapeHtmlSafe(r.url)}" class="dropdown-item py-2 border-bottom">
                                 <div class="d-flex justify-content-between align-items-center">
-                                    <span class="badge bg-primary-subtle text-primary">${r.type}</span>
-                                    <strong class="text-truncate" style="max-width: 250px;">${r.title}</strong>
+                                    <span class="badge bg-primary-subtle text-primary">${escapeHtmlSafe(r.type)}</span>
+                                    <strong class="text-truncate" style="max-width: 250px;">${escapeHtmlSafe(r.title)}</strong>
                                 </div>
-                                <div class="small text-muted text-truncate">${r.subtitle}</div>
+                                <div class="small text-muted text-truncate">${escapeHtmlSafe(r.subtitle)}</div>
                             </a>
                         `).join('');
                         searchDropdown.style.display = 'block';

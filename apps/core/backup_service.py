@@ -1,5 +1,5 @@
 import os
-import shutil
+import sqlite3
 from datetime import datetime
 from django.conf import settings
 from .models import BackupLog, AuditLog
@@ -22,7 +22,15 @@ def perform_backup(notes="نسخة احتياطية يدوية"):
             with open(dest_path, 'wb') as f:
                 f.write(b"SQLITE_DUMP_OR_TEST_SNAPSHOT")
         else:
-            shutil.copy2(str(db_path), dest_path)
+            # Use SQLite's online backup API so the snapshot is consistent
+            # even while the database is in WAL mode and serving requests.
+            src = sqlite3.connect(str(db_path))
+            dst = sqlite3.connect(dest_path)
+            try:
+                src.backup(dst)
+            finally:
+                dst.close()
+                src.close()
         size_kb = round(os.path.getsize(dest_path) / 1024.0, 2)
         log = BackupLog.objects.create(
             file_name=backup_filename,

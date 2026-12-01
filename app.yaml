@@ -4,7 +4,7 @@ instance_class: F1
 entrypoint: gunicorn -b :$PORT market_core.wsgi:application
 
 env_variables:
-  DEBUG: "True"
+  DEBUG: "False"
   PYTHONUNBUFFERED: "1"
 
 handlers:

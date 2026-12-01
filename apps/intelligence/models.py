@@ -39,27 +39,6 @@ class CalendarEvent(models.Model):
         return self.start_date > today
 
 
-class Forecast(models.Model):
-    product = models.ForeignKey('inventory.Product', on_delete=models.CASCADE, related_name='forecasts', verbose_name='المنتج')
-    forecast_date = models.DateField(default=timezone.now, verbose_name='تاريخ بدء التنبؤ')
-    horizon_days = models.PositiveIntegerField(default=7, verbose_name='أفق التوقع (بالأيام)')
-    predicted_quantity = models.DecimalField(max_digits=10, decimal_places=2, verbose_name='الكمية المتوقع بيعها')
-    lower_bound = models.DecimalField(max_digits=10, decimal_places=2, verbose_name='الحد الأدنى للتوقع')
-    upper_bound = models.DecimalField(max_digits=10, decimal_places=2, verbose_name='الحد الأقصى للتوقع')
-    confidence_score = models.FloatField(default=85.0, verbose_name='نسبة اليقين والاعتمادية (%)')
-    algorithm_used = models.CharField(max_length=100, default='Linear Regression + Trend & Seasonality', verbose_name='الخوارزمية المستخدمة')
-    actual_quantity = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True, verbose_name='الكمية الفعلية المباعة (للتقييم اللاحق)')
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        verbose_name = 'تنبؤ بالطلب'
-        verbose_name_plural = 'تنبؤات الطلب'
-        ordering = ['-created_at']
-
-    def __str__(self):
-        return f"توقع {self.product.name} ({self.predicted_quantity} قطعة خلال {self.horizon_days} أيام)"
-
-
 class AIRecommendation(models.Model):
     TYPE_CHOICES = [
         ('RESTOCK', 'اقتراح إعادة طلب كميات (Restock Order)'),

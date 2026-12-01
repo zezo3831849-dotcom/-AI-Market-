@@ -75,6 +75,11 @@ class Product(models.Model):
 
     @property
     def total_stock(self):
+        # لو الـ queryset عمل annotate(total_stock_calc=...) نستخدم القيمة الجاهزة
+        # بدل استعلام لكل منتج (N+1) - نفس الرقم بالظبط بس أسرع بكتير مع كتالوج كبير
+        cached = self.__dict__.get('total_stock_calc')
+        if cached is not None:
+            return cached
         result = self.batches.aggregate(models.Sum('current_quantity'))['current_quantity__sum']
         return result or 0
 
@@ -223,3 +228,22 @@ class BarcodeEvent(models.Model):
 
     def __str__(self):
         return f"مسح: {self.barcode} - {self.get_status_display()} ({self.created_at.strftime('%H:%M:%S')})"
+
+
+class PriceScan(models.Model):
+    """Raw price-check scan (customer scanner). Duplicates inside the window are kept but flagged."""
+    SOURCE_CHOICES = [('PRICE_CHECK', 'جهاز الاستعلام عن السعر'), ('POS_LOOKUP', 'استعلام من الكاشير')]
+    DEDUPE_SECONDS = 3
+
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, null=True, blank=True, related_name='price_scans', verbose_name='المنتج')
+    code = models.CharField(max_length=100, verbose_name='الكود الممسوح')
+    device_id = models.CharField(max_length=80, default='PRICE-01', verbose_name='جهاز المسح')
+    source = models.CharField(max_length=20, choices=SOURCE_CHOICES, default='PRICE_CHECK', verbose_name='المصدر')
+    is_duplicate = models.BooleanField(default=False, verbose_name='تكرار خلال نافذة التجاهل')
+    created_at = models.DateTimeField(default=timezone.now, db_index=True, verbose_name='وقت المسح')
+
+    class Meta:
+        verbose_name = 'مسح استعلام سعر'
+        verbose_name_plural = 'مسحات استعلام الأسعار'
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['product', 'device_id', 'created_at'])]

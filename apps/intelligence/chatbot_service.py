@@ -15,7 +15,7 @@ from apps.inventory.models import Product, ProductBatch, Category, Warehouse, In
 from apps.sales.models import Sale, SaleItem, Return
 from apps.expenses.models import OperatingExpense, ExpenseCategory
 from apps.suppliers.models import Supplier, PurchaseOrder, SupplierSchedule
-from apps.intelligence.models import CalendarEvent, Forecast, AIRecommendation
+from apps.intelligence.models import CalendarEvent, AIRecommendation
 from apps.core.models import SystemSettings, AuditLog
 from .gemini_service import GeminiMarketAgent
 
@@ -145,8 +145,8 @@ class MarketAIChatbot:
             return "suppliers_scheduling"
         if any(w in t for w in ["العروض الذكية", "اقتراحات العروض", "الخصومات", "عروض وخصومات", "تخفيضات"]):
             return "smart_offers"
-        if any(w in t for w in ["التنبؤ بالطلب", "توقعات الطلب", "المواسم", "مناسبات", "المناسبات", "الطلب والمواسم", "التنبؤ بالطلب والمواسم"]):
-            return "demand_forecast_seasons"
+        if any(w in t for w in ["المواسم", "مناسبات", "المناسبات", "الطلب والمواسم"]):
+            return "seasons_events"
         if any(w in t for w in ["فحص التناقضات", "الشذوذ", "التناقضات", "تجاوزات", "فروق الجرد", "فحص التناقضات والشذوذ"]):
             return "anomalies_audit"
         if any(w in t for w in ["تسجيل المصروفات", "مصاريف الشهر", "مصروفات الشهر", "فواتير الشهر", "المصروفات التشغيلية"]):
@@ -212,10 +212,21 @@ class MarketAIChatbot:
             "pending_action": pending_action
         }
 
+    # Fields the assistant is ever allowed to modify (whitelist)
+    ALLOWED_UPDATE_FIELDS = {'sale_price', 'default_cost_price', 'min_stock_limit'}
+
     @classmethod
     def execute_authenticated_action(cls, pending_action, auth_data, request_user=None):
         username = auth_data.get("username", "").strip()
         password = auth_data.get("password", "")
+
+        # The confirmed identity must match the logged-in session user,
+        # so this endpoint cannot be used to test other accounts' passwords.
+        if request_user is not None and username != request_user.username:
+            return {
+                "reply": "❌ **فشل التحقق من الهوية:** اسم المستخدم أو كلمة المرور غير صحيحة. تم إلغاء العملية لحماية النظام.",
+                "action": "auth_failed"
+            }
 
         user = authenticate(username=username, password=password)
         if not user:
@@ -237,6 +248,19 @@ class MarketAIChatbot:
             new_value = pending_action.get("new_value")
             action_title = pending_action.get("action_title")
             old_value = pending_action.get("old_value")
+
+            # Whitelist: only specific product fields may be modified
+            if field_name not in cls.ALLOWED_UPDATE_FIELDS:
+                return {"reply": "عذراً، هذا الحقل غير مسموح بتعديله عبر المساعد الذكي.", "action": "error"}
+
+            # Validate the new value is numeric
+            try:
+                if field_name != 'min_stock_limit':
+                    Decimal(str(new_value))
+                else:
+                    int(new_value)
+            except Exception:
+                return {"reply": "يرجى تحديد قيمة رقمية صحيحة للتعديل.", "action": "error"}
 
             try:
                 prod = Product.objects.get(id=product_id)
@@ -596,28 +620,20 @@ class MarketAIChatbot:
                 ]
             }
 
-        elif query_type == "demand_forecast_seasons":
+        elif query_type == "seasons_events":
             events = CalendarEvent.objects.filter(end_date__gte=today).order_by('start_date')[:4]
-            forecasts = Forecast.objects.select_related('product').order_by('-forecast_date')[:5]
 
             ev_lines = []
             for ev in events:
                 ev_lines.append(f"• 🌙 **{ev.title}** ({ev.get_event_type_display()}): من `{ev.start_date}` إلى `{ev.end_date}` - {ev.description or 'زيادة متوقعة في الطلب'}")
 
-            fc_lines = []
-            for fc in forecasts:
-                fc_lines.append(f"• **{fc.product.name}**: متوقع بيع `{fc.predicted_quantity}` قطعة خلال {fc.horizon_days} أيام (دقة التوقع: {fc.confidence_score}%)")
-
-            reply_text = "🌙 **التنبؤ بالطلب والذكاء الموسمي والمناسبات:**\n\n"
+            reply_text = "🌙 **الذكاء الموسمي والمناسبات:**\n\n"
             reply_text += "**المواسم والمناسبات القادمة:**\n" + ("\n".join(ev_lines) if ev_lines else "لا توجد مواسم مسجلة حالياً.")
-            if fc_lines:
-                reply_text += "\n\n**توقعات الطلب المستقبلي على السلع:**\n" + "\n".join(fc_lines)
 
             return {
                 "reply": reply_text,
                 "action": "stats",
                 "buttons": [
-                    {"text": "التنبؤ المستقبلي بالطلب 📈", "url": reverse("intelligence:forecasts_list")},
                     {"text": "التقويم والمواسم الذكية 📅", "url": reverse("intelligence:calendar_events")}
                 ]
             }

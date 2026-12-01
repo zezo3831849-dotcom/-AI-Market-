@@ -1,11 +1,12 @@
 from decimal import Decimal
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
+from apps.core.security import rate_limit
 from django.contrib import messages
 from django.db import transaction
 
-from .models import AIRecommendation, RecommendationDecision, Forecast, CalendarEvent
-from .services import run_complete_ai_pipeline, run_ai_demand_forecasting
+from .models import AIRecommendation, RecommendationDecision, CalendarEvent
+from .services import run_complete_ai_pipeline
 from apps.inventory.models import Product, Category, ProductBatch
 from apps.core.models import AuditLog
 
@@ -38,12 +39,13 @@ def intelligence_center_view(request):
 
 
 @login_required
+@rate_limit('pipeline', 6, 60)
 def run_ai_pipeline_view(request):
     """Executes the full AI Intelligence scanning engine."""
     results = run_complete_ai_pipeline()
     messages.success(
         request,
-        f"اكتمل الفحص الذكي بنجاح: {results['forecasts']} تنبؤات، {results['restock_recs']} مقترحات توريد، "
+        f"اكتمل الفحص الذكي بنجاح: {results['restock_recs']} مقترحات توريد، "
         f"{results['smart_offers']} عروض ذكية، {results['anomalies']} تنبيهات شذوذ، {results['seasonal_preps']} استعدادات موسمية."
     )
     return redirect('intelligence:center')
@@ -93,25 +95,6 @@ def ai_recommendation_decision_view(request, pk):
             messages.success(request, f'تم تعديل التوصية: "{rec.title}" وحفظ الملاحظات.')
 
     return redirect('intelligence:center')
-
-
-@login_required
-def forecasts_view(request):
-    forecasts = Forecast.objects.select_related('product').all()
-    products = Product.objects.filter(is_active=True)
-    return render(request, 'intelligence/forecasts_list.html', {
-        'forecasts': forecasts,
-        'products': products,
-    })
-
-
-@login_required
-def run_forecast_view(request):
-    product_id = request.POST.get('product_id') or None
-    horizon = int(request.POST.get('horizon_days', 7))
-    run_ai_demand_forecasting(product_id=product_id, horizon_days=horizon)
-    messages.success(request, f'تم تحديث نموذج التنبؤ بالطلب بنجاح لأفق {horizon} أيام.')
-    return redirect('intelligence:forecasts_list')
 
 
 @login_required
@@ -178,11 +161,12 @@ def smart_offers_view(request):
 
 import json
 from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
+from apps.core.security import is_throttled, record_failed_attempt, clear_attempts
 from .chatbot_service import MarketAIChatbot
 
 
-@csrf_exempt
+@login_required
+@rate_limit('chatbot', 20, 60)
 def chatbot_api_view(request):
     """
     API endpoint for the AI Market Assistant Chatbot.
@@ -217,18 +201,35 @@ def chatbot_api_view(request):
         pending_action = data.get('pending_action', None)
         history = data.get('history', [])
 
+        # Rate-limit password confirmation attempts (brute-force protection)
+        if auth_data:
+            auth_username = (auth_data.get('username', '') if isinstance(auth_data, dict) else '')
+            if is_throttled('chatbot_auth', request, auth_username):
+                return JsonResponse({
+                    'reply': 'تم تجاوز الحد الأقصى لمحاولات التحقق. يرجى الانتظار 10 دقائق ثم المحاولة مجدداً.',
+                    'action': 'rate_limited'
+                })
+
         response_data = MarketAIChatbot.process_message(
             message=message,
-            user=request.user if request.user.is_authenticated else None,
+            user=request.user,
             auth_data=auth_data,
             pending_action=pending_action,
             history=history
         )
+
+        if auth_data:
+            auth_username = (auth_data.get('username', '') if isinstance(auth_data, dict) else '')
+            if response_data.get('action') == 'auth_failed':
+                record_failed_attempt('chatbot_auth', request, auth_username)
+            elif response_data.get('action') == 'success':
+                clear_attempts('chatbot_auth', request, auth_username)
+
         return JsonResponse(response_data)
 
     except Exception as e:
         return JsonResponse({
-            'reply': f'عذراً، حدث خطأ أثناء معالجة طلبك: {str(e)}',
+            'reply': f'عذراً، حدث خطأ أثناء معالجة طلبك.',
             'action': 'error'
         }, status=200)
 

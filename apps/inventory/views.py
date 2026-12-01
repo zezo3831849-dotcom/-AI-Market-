@@ -3,8 +3,11 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db import transaction
+from datetime import timedelta
 from django.utils import timezone
-from django.db.models import Q, Count
+from django.db.models import Q, Count, Sum, Value, F
+from django.db.models.functions import Coalesce
+from django.core.paginator import Paginator
 
 from .models import Product, ProductBatch, Category, Warehouse, InventoryMovement, InventoryCount, InventoryCountItem, BarcodeEvent
 from apps.core.models import AuditLog
@@ -17,7 +20,10 @@ def products_list_view(request):
     category_id = request.GET.get('category')
     stock_status = request.GET.get('stock')
 
-    products = Product.objects.select_related('category', 'supplier').all()
+    # الرصيد بيتحسب في استعلام واحد (annotation) بدل استعلام لكل منتج
+    products = Product.objects.select_related('category', 'supplier').annotate(
+        total_stock_calc=Coalesce(Sum('batches__current_quantity'), Value(Decimal('0.00')))
+    )
 
     if q:
         products = products.filter(
@@ -26,21 +32,25 @@ def products_list_view(request):
     if category_id:
         products = products.filter(category_id=category_id)
 
-    # Filter by stock status if requested
-    filtered_list = []
-    for p in products:
-        st = p.total_stock
-        if stock_status == 'low' and not p.is_low_stock:
-            continue
-        if stock_status == 'out' and st > 0:
-            continue
-        if stock_status == 'in' and st <= 0:
-            continue
-        filtered_list.append(p)
+    # فلترة حالة المخزون بتحصل في قاعدة البيانات نفسها
+    if stock_status == 'low':
+        products = products.filter(total_stock_calc__lte=F('min_stock_limit'))
+    elif stock_status == 'out':
+        products = products.filter(total_stock_calc__lte=0)
+    elif stock_status == 'in':
+        products = products.filter(total_stock_calc__gt=0)
+
+    products = products.order_by('name')
+
+    # صفحة واحدة بحد أقصى 100 منتج عشان الصفحة تفضل سريعة مع كتالوج كبير
+    paginator = Paginator(products, 100)
+    page_obj = paginator.get_page(request.GET.get('page'))
 
     categories = Category.objects.all()
     return render(request, 'inventory/products_list.html', {
-        'products': filtered_list,
+        'products': page_obj,
+        'page_obj': page_obj,
+        'total_products': paginator.count,
         'categories': categories,
         'q': q,
         'selected_category': category_id,
@@ -208,15 +218,25 @@ def batches_list_view(request):
     filter_type = request.GET.get('filter')
     today = timezone.now().date()
 
+    # الفلاتر بقت في قاعدة البيانات (كانت بتلف على كل الدفعات في بايثون)
     if filter_type == 'near_expiry':
-        batches = [b for b in batches if b.is_near_expiry and b.current_quantity > 0]
+        batches = batches.filter(
+            expiry_date__isnull=False, expiry_date__gte=today,
+            expiry_date__lte=today + timedelta(days=30), current_quantity__gt=0)
     elif filter_type == 'expired':
-        batches = [b for b in batches if b.is_expired and b.current_quantity > 0]
+        batches = batches.filter(
+            expiry_date__isnull=False, expiry_date__lt=today, current_quantity__gt=0)
     elif filter_type == 'active':
-        batches = [b for b in batches if b.current_quantity > 0]
+        batches = batches.filter(current_quantity__gt=0)
+
+    # ترقيم الصفحات عشان الصفحة تفضل خفيفة لو الدفعات كتير
+    paginator = Paginator(batches, 100)
+    page_obj = paginator.get_page(request.GET.get('page'))
 
     return render(request, 'inventory/batches_list.html', {
-        'batches': batches,
+        'batches': page_obj,
+        'page_obj': page_obj,
+        'total_batches': paginator.count,
         'filter_type': filter_type,
     })
 
@@ -402,3 +422,50 @@ def categories_view(request):
 
     categories = Category.objects.annotate(products_count=Count('products')).all()
     return render(request, 'inventory/categories_list.html', {'categories': categories})
+
+
+import json as _json
+from django.http import JsonResponse
+from django.views.decorators.http import require_POST
+from .models import PriceScan
+from . import price_tracking
+
+
+@login_required
+def price_check_view(request):
+    return render(request, 'inventory/price_check.html', {'device_id': request.GET.get('device', 'PRICE-01')[:80]})
+
+
+@login_required
+@require_POST
+def api_price_scan(request):
+    try:
+        data = _json.loads(request.body.decode('utf-8'))
+    except Exception:
+        return JsonResponse({'success': False}, status=400)
+    src = data.get('source') if data.get('source') in ('PRICE_CHECK', 'POS_LOOKUP') else 'PRICE_CHECK'
+    code = str(data.get('code', '')).strip()
+    if not code:
+        return JsonResponse({'success': False}, status=400)
+    scan, p = price_tracking.record_scan(code, str(data.get('device_id', 'PRICE-01')), src)
+    if not p:
+        return JsonResponse({'success': True, 'found': False})
+    return JsonResponse({'success': True, 'found': True, 'duplicate': scan.is_duplicate, 'name': p.name,
+                         'price': str(p.sale_price), 'size': p.size_or_weight})
+
+
+@login_required
+def price_interest_view(request):
+    # الحدود (الأيام، أقل مشاهدات، نسبة المقارنة) من إعدادات النظام ويعدلها المدير فقط
+    from apps.core.models import SystemSettings
+    s = SystemSettings.get_settings()
+    days = max(1, min(s.price_interest_days, 365))
+    min_views = max(1, s.price_interest_min_views)
+    conv_factor = max(1, min(s.price_interest_conv_factor, 100)) / 100
+    rows = price_tracking.interest_report(days, min_views, conv_factor=conv_factor)
+    return render(request, 'inventory/price_interest.html', {
+        'rows': rows[:200], 'days': days, 'min_views': min_views,
+        'conv_factor_pct': int(conv_factor * 100),
+        'flagged': sum(1 for r in rows if r['flag']),
+        'total_views': sum(r['views'] for r in rows), 'total_sold': sum(r['sold'] for r in rows),
+        'dedupe': PriceScan.DEDUPE_SECONDS})

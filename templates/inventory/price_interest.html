@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block title %}مشاهدات الأسعار مقابل المبيعات{% endblock %}
+{% block content %}
+<div class="mb-4">
+  <h4 class="fw-bold mb-1"><i class="bi bi-eye text-primary me-2"></i> منتجات كتير المشاهدة وقليلة البيع</h4>
+  <p class="text-muted small mb-0">المشاهدة = مسح سعر مميز (أي مسح تاني لنفس المنتج على نفس الجهاز خلال {{ dedupe }} ثواني يتحسب تكرار). نسبة التحويل = المباع ÷ المشاهدات. المنتج يظهر كـ "مشتبه" لما مشاهداته ≥ الحد الأدنى ونسبة تحويله أقل من {{ conv_factor_pct }}% من متوسط تصنيفه.</p>
+</div>
+<div class="card card-custom p-3 mb-3 d-flex flex-row flex-wrap align-items-center gap-3">
+  <div class="small"><span class="text-muted">فترة التحليل:</span> <b>{{ days }} يوم</b></div>
+  <div class="small"><span class="text-muted">أقل عدد مشاهدات:</span> <b>{{ min_views }}</b></div>
+  <div class="small"><span class="text-muted">نسبة المقارنة بمتوسط التصنيف:</span> <b>{{ conv_factor_pct }}%</b></div>
+  {% if request.user.is_admin_or_manager %}
+  <a href="{% url 'core:settings' %}" class="btn btn-outline-primary btn-sm ms-auto"><i class="bi bi-gear me-1"></i> تغيير الأرقام (للمدير)</a>
+  {% else %}
+  <span class="text-muted small ms-auto">الأرقام دي المدير بس اللي يقدر يغيرها من إعدادات النظام.</span>
+  {% endif %}
+</div>
+<div class="row mb-3">
+  <div class="col"><div class="card p-3">إجمالي المشاهدات المميزة: <b>{{ total_views }}</b></div></div>
+  <div class="col"><div class="card p-3">إجمالي المباع (قطع): <b>{{ total_sold|floatformat:0 }}</b></div></div>
+  <div class="col"><div class="card p-3">منتجات مشتبه فيها (سعر مش عاجب): <b>{{ flagged }}</b></div></div>
+</div>
+<div class="card card-custom p-0 overflow-hidden"><div class="table-responsive">
+<table class="table table-custom mb-0">
+<thead><tr><th>المنتج</th><th>التصنيف</th><th>السعر</th><th>مشاهدات مميزة</th><th>مسحات خام</th><th>مباع</th><th>نسبة التحويل</th><th>متوسط التصنيف</th><th>الحالة</th></tr></thead>
+<tbody>
+{% for r in rows %}
+<tr>
+<td>{{ r.product.name }}</td><td>{{ r.product.category.name|default:"-" }}</td><td>{{ r.product.sale_price }}</td>
+<td>{{ r.views }}</td><td>{{ r.raw }}</td><td>{{ r.sold|floatformat:0 }}</td>
+<td>{% widthratio r.conv 1 100 %}%</td><td>{% widthratio r.cat_conv 1 100 %}%</td>
+<td>{% if r.flag %}<span class="badge bg-danger">السعر غالبًا مش عاجب</span>{% elif r.views < min_views %}<span class="badge bg-secondary">بيانات قليلة</span>{% else %}<span class="badge bg-success">طبيعي</span>{% endif %}</td>
+</tr>
+{% empty %}<tr><td colspan="9" class="text-center text-muted py-4">لا توجد مشاهدات مسجلة بعد. افتح شاشة استعلام السعر وابدأ المسح.</td></tr>
+{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

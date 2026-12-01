@@ -2,7 +2,7 @@
 Market Manager AI - Comprehensive Gemini Pro Agent & Store-Grounding RAG Engine
 Grounds Google Gemini Pro in real-time store database across all 19 Core Features:
 Products, Batches, Sales, Profits, Inventory, Barcodes, Seasons, Offers, Returns,
-Suppliers, Orders, Calendar, Deals, Expenses, Forecasts, Anomalies, Human-in-the-Loop,
+Suppliers, Orders, Calendar, Deals, Expenses, Anomalies, Human-in-the-Loop,
 Backup & Offline Continuity, and Audit Logs.
 """
 
@@ -21,7 +21,7 @@ from apps.inventory.models import Product, ProductBatch, Category, Warehouse, In
 from apps.sales.models import Sale, SaleItem, Return
 from apps.expenses.models import OperatingExpense, ExpenseCategory
 from apps.suppliers.models import Supplier, PurchaseOrder, SpecialDeal
-from apps.intelligence.models import CalendarEvent, Forecast, AIRecommendation
+from apps.intelligence.models import CalendarEvent, AIRecommendation
 from apps.core.models import SystemSettings, AuditLog
 
 
@@ -204,7 +204,7 @@ class GeminiMarketAgent:
                 ]
                 context_parts.append("📅 [المناسبات والمواسم الحالية والقادمة]:\n" + "\n".join(ev_lines))
 
-        # 7. AI Recommendations & Forecasts (Features 7, 14, 15, 16)
+        # 7. AI Recommendations (Features 7, 15, 16)
         if any(w in user_message for w in ['توقع', 'توقعات', 'توصية', 'توصيات', 'عرض', 'عروض', 'شذوذ', 'تناقض', 'ذكاء']):
             recs = AIRecommendation.objects.filter(status='PENDING').order_by('-confidence_level')[:4]
             if recs:
@@ -249,7 +249,6 @@ class GeminiMarketAgent:
 11. التقويم الذكي وتحليل المناسبات (Smart Calendar): ربط المناسبات بتوقعات الطلب.
 12. الصفقات الاستثنائية (Special Deals): دراسة العروض المؤقتة وربحيتها وتفادي التكرار.
 13. إدارة المصروفات التشغيلية (Operating Expenses): تصنيف الفواتير (كهرباء، ماء، إيجار، مرتبات، صيانة) وسدادها الجزئي/الكلي وتأثيرها على صافي الربح.
-14. التنبؤ بالطلب (AI Demand Forecasting): تقدير كميات البيع المستقبلية ونسب اليقين.
 15. اكتشاف التناقضات (AI Anomaly Detection): إظهار الأخطاء أو التجاوزات للمراجعة البشرية دون إصدار أحكام تلقائية.
 16. الذكاء الاصطناعي مع المراجعة البشرية (Human-in-the-Loop): القرارات الحساسة (أسعار، خصومات، طلبات شراء) تتطلب موافقة المدير.
 17. النسخ الاحتياطي (Backup & Disaster Recovery): حماية البيانات وسياسات RPO و RTO.
@@ -320,11 +319,11 @@ class GeminiMarketAgent:
         data = json.dumps(payload).encode('utf-8')
 
         for model_name in models:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
             req = urllib.request.Request(
                 url,
                 data=data,
-                headers={"Content-Type": "application/json"}
+                headers={"Content-Type": "application/json", "x-goog-api-key": api_key}
             )
             try:
                 with urllib.request.urlopen(req, timeout=10) as resp:

@@ -20,6 +20,16 @@ class SystemSettings(models.Model):
     offline_sync_enabled = models.BooleanField(
         default=True, verbose_name='تفعيل مزامنة المبيعات دون اتصال'
     )
+    price_interest_days = models.PositiveIntegerField(
+        default=7, verbose_name='فترة تحليل مشاهدات الأسعار (بالأيام)'
+    )
+    price_interest_min_views = models.PositiveIntegerField(
+        default=10, verbose_name='أقل عدد مشاهدات قبل الحكم على سعر المنتج'
+    )
+    price_interest_conv_factor = models.PositiveIntegerField(
+        default=50,
+        verbose_name='نسبة المقارنة بمتوسط التصنيف (%) - لو التحويل أقل منها يعتبر السعر مش عاجب'
+    )
     updated_at = models.DateTimeField(auto_now=True, verbose_name='آخر تحديث')
 
     class Meta:

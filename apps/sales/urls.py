@@ -6,6 +6,7 @@ app_name = 'sales'
 urlpatterns = [
     path('pos/', views.pos_view, name='pos'),
     path('api/process-sale/', views.api_process_sale, name='api_process_sale'),
+    path('api/barcode-event/', views.api_barcode_event, name='api_barcode_event'),
     path('api/sync-offline/', views.api_sync_offline_sales, name='api_sync_offline'),
     path('api/products-catalog/', views.api_products_catalog, name='api_products_catalog'),
     path('invoices/', views.invoices_list_view, name='invoices_list'),

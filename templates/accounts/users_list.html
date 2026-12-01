@@ -27,6 +27,7 @@
                     <th>رقم الهاتف</th>
                     <th>الحالة</th>
                     <th>تاريخ التسجيل</th>
+                    {% if request.user.is_admin_or_manager %}<th>إجراءات</th>{% endif %}
                 </tr>
             </thead>
             <tbody>
@@ -61,10 +62,19 @@
                         {% endif %}
                     </td>
                     <td class="text-muted small">{{ u.date_joined|date:"Y-m-d" }}</td>
+                    {% if request.user.is_admin_or_manager %}
+                    <td>
+                        {% if not u.is_superuser or request.user.is_superuser %}
+                        <a href="{% url 'accounts:user_edit' u.id %}" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-pencil-square"></i> تعديل الصلاحيات
+                        </a>
+                        {% endif %}
+                    </td>
+                    {% endif %}
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="6" class="text-center py-5 text-muted">لا يوجد مستخدمون مسجلون</td>
+                    <td colspan="7" class="text-center py-5 text-muted">لا يوجد مستخدمون مسجلون</td>
                 </tr>
                 {% endfor %}
             </tbody>

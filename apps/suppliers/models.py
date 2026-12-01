@@ -1,3 +1,4 @@
+from decimal import Decimal
 from django.db import models
 from django.conf import settings
 from django.utils import timezone
@@ -156,7 +157,7 @@ class SpecialDeal(models.Model):
         return f"{self.title} - ربح تقديري {self.potential_gross_profit} ج.م ({self.get_status_display()})"
 
     def save(self, *args, **kwargs):
-        total_cost = (self.quantity_offered * self.deal_unit_cost) + self.extra_expenses
+        total_cost = (self.quantity_offered * self.deal_unit_cost) + Decimal(str(self.extra_expenses or 0))
         total_revenue = self.quantity_offered * self.expected_selling_price
         self.potential_gross_profit = total_revenue - total_cost
         if total_cost > 0:

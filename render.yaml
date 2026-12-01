@@ -9,4 +9,6 @@ services:
       - key: PYTHON_VERSION
         value: 3.12.0
       - key: DEBUG
-        value: "True"
+        value: "False"
+      - key: SECRET_KEY
+        generateValue: true

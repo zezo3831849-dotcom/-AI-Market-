@@ -8,6 +8,29 @@ from django.utils import timezone
 from .models import OperatingExpense, ExpenseCategory, ExpensePayment
 from apps.core.models import AuditLog
 
+ALLOWED_RECEIPT_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.gif', '.webp'}
+MAX_RECEIPT_SIZE = 5 * 1024 * 1024  # 5 MB
+
+
+def validate_receipt_image(uploaded):
+    """Returns an error message if the uploaded receipt is not a real, safe image."""
+    if not uploaded:
+        return None
+    import os
+    ext = os.path.splitext(uploaded.name)[1].lower()
+    if ext not in ALLOWED_RECEIPT_EXTENSIONS:
+        return 'صيغة الملف غير مسموحة. الصيغ المقبولة: JPG, PNG, GIF, WEBP.'
+    if uploaded.size > MAX_RECEIPT_SIZE:
+        return 'حجم الصورة أكبر من الحد المسموح (5 ميجابايت).'
+    try:
+        from PIL import Image
+        img = Image.open(uploaded)
+        img.verify()
+        uploaded.seek(0)
+    except Exception:
+        return 'الملف المرفوع ليس صورة صالحة.'
+    return None
+
 
 @login_required
 def expenses_list_view(request):
@@ -62,6 +85,15 @@ def expense_create_view(request):
         invoice_number = request.POST.get('invoice_number', '')
         receipt_image = request.FILES.get('receipt_image')
         notes = request.POST.get('notes', '')
+
+        receipt_error = validate_receipt_image(receipt_image)
+        if receipt_error:
+            messages.error(request, receipt_error)
+            categories = ExpenseCategory.objects.all()
+            return render(request, 'expenses/expense_form.html', {
+                'categories': categories,
+                'title': 'تسجيل مصروف تشغيلي جديد',
+            })
 
         category = get_object_or_404(ExpenseCategory, id=category_id)
 
@@ -127,6 +159,10 @@ def expense_edit_view(request, pk):
         expense.payment_method = request.POST.get('payment_method', expense.payment_method)
         expense.invoice_number = request.POST.get('invoice_number', '')
         if 'receipt_image' in request.FILES:
+            receipt_error = validate_receipt_image(request.FILES['receipt_image'])
+            if receipt_error:
+                messages.error(request, receipt_error)
+                return redirect('expenses:expenses_list')
             expense.receipt_image = request.FILES['receipt_image']
         expense.notes = request.POST.get('notes', '')
         expense.save()
