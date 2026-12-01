@@ -1,0 +1,76 @@
+2026-12-01 17:25:49,018 WARNING security admin access denied user=mgr ip=127.0.0.1 path=/admin/
+2026-12-01 17:25:50,028 WARNING security admin login failed ip=127.0.0.1 user=boss
+2026-12-01 17:25:50,241 WARNING security admin login failed ip=127.0.0.1 user=boss
+2026-12-01 17:25:50,456 WARNING security admin login failed ip=127.0.0.1 user=boss
+2026-12-01 17:25:50,669 WARNING security admin login failed ip=127.0.0.1 user=boss
+2026-12-01 17:25:50,872 WARNING security admin login failed ip=127.0.0.1 user=boss
+2026-12-01 17:25:50,873 WARNING security admin login throttled ip=127.0.0.1 user=boss
+2026-12-01 17:25:50,874 WARNING security admin login throttled ip=127.0.0.1 user=boss
+2026-12-01 17:25:54,875 WARNING django.security.csrf Forbidden (CSRF cookie not set.): /sales/api/process-sale/
+2026-12-01 17:25:57,435 WARNING security login failed ip=127.0.0.1 user=ghost0
+2026-12-01 17:25:57,634 WARNING security login failed ip=127.0.0.1 user=ghost1
+2026-12-01 17:25:57,832 WARNING security login failed ip=127.0.0.1 user=ghost2
+2026-12-01 17:25:58,042 WARNING security login failed ip=127.0.0.1 user=ghost3
+2026-12-01 17:25:58,243 WARNING security login failed ip=127.0.0.1 user=ghost4
+2026-12-01 17:25:58,244 WARNING security login throttled ip=127.0.0.1 user=ghost5
+2026-12-01 17:25:58,246 WARNING security login throttled ip=127.0.0.1 user=cash
+2026-12-01 17:26:06,441 WARNING security rate limit hit name=sale who=3 path=/sales/api/process-sale/
+2026-12-01 17:26:06,443 WARNING security rate limit hit name=sale who=3 path=/sales/api/process-sale/
+2026-12-01 17:26:06,445 WARNING security rate limit hit name=sale who=3 path=/sales/api/process-sale/
+2026-12-01 17:26:06,447 WARNING security rate limit hit name=sale who=3 path=/sales/api/process-sale/
+2026-12-01 17:26:06,449 WARNING security rate limit hit name=sale who=3 path=/sales/api/process-sale/
+2026-12-01 17:26:08,934 ERROR django.security.DisallowedHost Invalid HTTP_HOST header: 'evil.example'. You may need to add 'evil.example' to ALLOWED_HOSTS.
+Traceback (most recent call last):
+  File "/home/sandbox/.local/lib/python3.10/site-packages/django/core/handlers/exception.py", line 55, in inner
+    response = get_response(request)
+  File "/home/sandbox/.local/lib/python3.10/site-packages/django/utils/deprecation.py", line 119, in __call__
+    response = self.process_request(request)
+  File "/home/sandbox/.local/lib/python3.10/site-packages/django/middleware/common.py", line 48, in process_request
+    host = request.get_host()
+  File "/home/sandbox/.local/lib/python3.10/site-packages/django/http/request.py", line 203, in get_host
+    raise DisallowedHost(msg)
+django.core.exceptions.DisallowedHost: Invalid HTTP_HOST header: 'evil.example'. You may need to add 'evil.example' to ALLOWED_HOSTS.
+2026-12-01 17:26:14,621 WARNING security login failed ip=127.0.0.1 user=victim
+2026-12-01 17:26:14,863 WARNING security login failed ip=127.0.0.1 user=victim
+2026-12-01 17:26:15,108 WARNING security login failed ip=127.0.0.1 user=victim
+2026-12-01 17:26:15,310 WARNING security login failed ip=127.0.0.1 user=victim
+2026-12-01 17:26:15,512 WARNING security login failed ip=127.0.0.1 user=victim
+2026-12-01 17:26:15,515 WARNING security login throttled ip=127.0.0.1 user=victim
+2026-12-01 17:27:02,168 WARNING security admin access denied user=mgr ip=127.0.0.1 path=/admin/
+2026-12-01 17:27:03,226 WARNING security admin login failed ip=127.0.0.1 user=boss
+2026-12-01 17:27:03,432 WARNING security admin login failed ip=127.0.0.1 user=boss
+2026-12-01 17:27:03,640 WARNING security admin login failed ip=127.0.0.1 user=boss
+2026-12-01 17:27:03,845 WARNING security admin login failed ip=127.0.0.1 user=boss
+2026-12-01 17:27:04,052 WARNING security admin login failed ip=127.0.0.1 user=boss
+2026-12-01 17:27:04,053 WARNING security admin login throttled ip=127.0.0.1 user=boss
+2026-12-01 17:27:04,053 WARNING security admin login throttled ip=127.0.0.1 user=boss
+2026-12-01 17:27:08,193 WARNING django.security.csrf Forbidden (CSRF cookie not set.): /sales/api/process-sale/
+2026-12-01 17:27:10,920 WARNING security login failed ip=127.0.0.1 user=ghost0
+2026-12-01 17:27:11,149 WARNING security login failed ip=127.0.0.1 user=ghost1
+2026-12-01 17:27:11,349 WARNING security login failed ip=127.0.0.1 user=ghost2
+2026-12-01 17:27:11,579 WARNING security login failed ip=127.0.0.1 user=ghost3
+2026-12-01 17:27:11,781 WARNING security login failed ip=127.0.0.1 user=ghost4
+2026-12-01 17:27:11,851 WARNING security login throttled ip=127.0.0.1 user=ghost5
+2026-12-01 17:27:11,852 WARNING security login throttled ip=127.0.0.1 user=cash
+2026-12-01 17:27:20,428 WARNING security rate limit hit name=sale who=3 path=/sales/api/process-sale/
+2026-12-01 17:27:20,430 WARNING security rate limit hit name=sale who=3 path=/sales/api/process-sale/
+2026-12-01 17:27:20,431 WARNING security rate limit hit name=sale who=3 path=/sales/api/process-sale/
+2026-12-01 17:27:20,433 WARNING security rate limit hit name=sale who=3 path=/sales/api/process-sale/
+2026-12-01 17:27:20,435 WARNING security rate limit hit name=sale who=3 path=/sales/api/process-sale/
+2026-12-01 17:27:22,808 ERROR django.security.DisallowedHost Invalid HTTP_HOST header: 'evil.example'. You may need to add 'evil.example' to ALLOWED_HOSTS.
+Traceback (most recent call last):
+  File "/home/sandbox/.local/lib/python3.10/site-packages/django/core/handlers/exception.py", line 55, in inner
+    response = get_response(request)
+  File "/home/sandbox/.local/lib/python3.10/site-packages/django/utils/deprecation.py", line 119, in __call__
+    response = self.process_request(request)
+  File "/home/sandbox/.local/lib/python3.10/site-packages/django/middleware/common.py", line 48, in process_request
+    host = request.get_host()
+  File "/home/sandbox/.local/lib/python3.10/site-packages/django/http/request.py", line 203, in get_host
+    raise DisallowedHost(msg)
+django.core.exceptions.DisallowedHost: Invalid HTTP_HOST header: 'evil.example'. You may need to add 'evil.example' to ALLOWED_HOSTS.
+2026-12-01 17:27:28,611 WARNING security login failed ip=127.0.0.1 user=victim
+2026-12-01 17:27:28,824 WARNING security login failed ip=127.0.0.1 user=victim
+2026-12-01 17:27:29,037 WARNING security login failed ip=127.0.0.1 user=victim
+2026-12-01 17:27:29,252 WARNING security login failed ip=127.0.0.1 user=victim
+2026-12-01 17:27:29,469 WARNING security login failed ip=127.0.0.1 user=victim
+2026-12-01 17:27:29,473 WARNING security login throttled ip=127.0.0.1 user=victim
