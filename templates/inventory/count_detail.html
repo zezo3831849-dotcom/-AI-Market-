@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load l10n %}
 
 {% block title %}تفاصيل جلسة الجرد #{{ count_session.id }} | {{ system_settings.store_name }}{% endblock %}
 
@@ -38,9 +39,9 @@
                         <td class="fw-bold">{{ item.system_quantity }} {{ item.product.get_unit_display }}</td>
                         <td>
                             {% if count_session.status != 'ADJUSTED' %}
-                            <input type="number" step="0.01" name="qty_{ item.id }" value="{{ item.physical_quantity }}" class="form-control form-control-sm text-center" style="width: 120px;" required>
+                            <input type="number" step="0.01" name="qty_{ item.id }" value="{{ item.physical_quantity|unlocalize }}" class="form-control form-control-sm text-center" style="width: 120px;" required>
                             {% else %}
-                            <span class="fw-bold fs-6">{{ item.physical_quantity }}</span>
+                            <span class="fw-bold fs-6">{{ item.physical_quantity|unlocalize }}</span>
                             {% endif %}
                         </td>
                         <td>

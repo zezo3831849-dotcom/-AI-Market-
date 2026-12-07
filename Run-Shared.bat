@@ -1,4 +1,8 @@
 @echo off
+if /I not "%~1"=="_run" (
+    start "Market Manager Share" cmd /k ""%~f0" _run"
+    exit /b
+)
 chcp 65001 >nul
 title Market Manager - مشاركة أونلاين
 cd /d "%~dp0"
@@ -104,7 +108,7 @@ echo  [تحذير] لو لسه admin / admin1234، أي حد معاه اللين
 rem ---------- 6) أداة المشاركة cloudflared ----------
 if not exist "cloudflared.exe" (
     echo.
-    echo  بنزّل أداة المشاركة (cloudflared) ... أول مرة بس، حوالي 40 ميجا
+    echo  بنزّل أداة المشاركة cloudflared ... أول مرة بس، حوالي 40 ميجا
     powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $ProgressPreference='SilentlyContinue'; try { Invoke-WebRequest -Uri 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe' -OutFile 'cloudflared.exe' -UseBasicParsing } catch { exit 1 }"
 )
 if not exist "cloudflared.exe" goto :nocloudflared

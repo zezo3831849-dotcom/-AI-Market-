@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load l10n %}
 
 {% block title %}{{ title }} | {{ system_settings.store_name }}{% endblock %}
 
@@ -56,11 +57,11 @@
 
             <div class="col-md-4">
                 <label class="form-label small fw-bold">سعر الشراء الافتراضي (ج.م)</label>
-                <input type="number" step="0.01" name="default_cost_price" class="form-control" value="{{ product.default_cost_price|default:'0.00' }}" required>
+                <input type="number" step="0.01" name="default_cost_price" class="form-control" value="{{ product.default_cost_price|default:'0.00'|unlocalize }}" required>
             </div>
             <div class="col-md-4">
                 <label class="form-label small fw-bold">سعر البيع للجمهور (ج.م) <span class="text-danger">*</span></label>
-                <input type="number" step="0.01" name="sale_price" class="form-control" value="{{ product.sale_price|default:'0.00' }}" required>
+                <input type="number" step="0.01" name="sale_price" class="form-control" value="{{ product.sale_price|default:'0.00'|unlocalize }}" required>
             </div>
             <div class="col-md-4">
                 <label class="form-label small fw-bold">حد الأمان ونقطة إعادة الطلب</label>

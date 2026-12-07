@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
+{% load l10n %}
 
 {% block title %}نقطة البيع السريع (POS) | {{ system_settings.store_name }}{% endblock %}
 
@@ -40,7 +41,7 @@
         <!-- Products Grid -->
         <div id="productsGrid" class="product-grid">
             {% for prod in products %}
-            <div class="pos-product-card" data-id="{{ prod.id }}" data-category="{{ prod.category_id }}" data-name="{{ prod.name }}" data-barcode="{{ prod.barcode|default_if_none:'' }}" data-code="{{ prod.code }}" data-price="{{ prod.sale_price }}" data-cost="{{ prod.default_cost_price }}" data-stock="{{ prod.total_stock }}" data-unit="{{ prod.get_unit_display }}" onclick="Cart.addItem({{ prod.id }}, '{{ prod.name|escapejs }}', {{ prod.sale_price }}, {{ prod.default_cost_price }}, {{ prod.total_stock }})">
+            <div class="pos-product-card" data-id="{{ prod.id }}" data-category="{{ prod.category_id }}" data-name="{{ prod.name }}" data-barcode="{{ prod.barcode|default_if_none:'' }}" data-code="{{ prod.code }}" data-price="{{ prod.sale_price|unlocalize }}" data-cost="{{ prod.default_cost_price|unlocalize }}" data-stock="{{ prod.total_stock|unlocalize }}" data-unit="{{ prod.get_unit_display }}" onclick="Cart.addItem({{ prod.id }}, '{{ prod.name|escapejs }}', {{ prod.sale_price|unlocalize }}, {{ prod.default_cost_price|unlocalize }}, {{ prod.total_stock|unlocalize }})">
                 <div>
                     <div class="d-flex justify-content-between align-items-start mb-1">
                         <span class="badge bg-light text-muted border" style="font-size: 0.7rem;">{{ prod.code }}</span>
@@ -264,7 +265,10 @@ const Cart = {
 
     render() {
         const container = document.getElementById('cartItemsContainer');
-        const emptyMsg = document.getElementById('emptyCartMessage');
+        // Keep a reference: innerHTML below detaches this node, and getElementById would then return null
+        // on the next render (which broke adding a second product).
+        if (!this._emptyMsg) this._emptyMsg = document.getElementById('emptyCartMessage');
+        const emptyMsg = this._emptyMsg;
 
         if (this.items.length === 0) {
             container.innerHTML = '';

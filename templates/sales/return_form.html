@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load l10n %}
 
 {% block title %}تسجيل إذن مرتجع جديد | {{ system_settings.store_name }}{% endblock %}
 
@@ -26,7 +27,7 @@
                 <select name="product_id" id="returnProductSelect" class="form-select" required onchange="updatePrice(this)">
                     <option value="">-- اختر المنتج --</option>
                     {% for p in products %}
-                    <option value="{{ p.id }}" data-price="{{ p.sale_price }}">{{ p.name }} (كود: {{ p.code }})</option>
+                    <option value="{{ p.id }}" data-price="{{ p.sale_price|unlocalize }}">{{ p.name }} (كود: {{ p.code }})</option>
                     {% endfor %}
                 </select>
             </div>
