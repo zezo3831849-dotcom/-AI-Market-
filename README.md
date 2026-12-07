@@ -1,143 +1,79 @@
-# 🛒 نظام إدارة السوبر ماركت والمخازن (Market Manager)
+# AI Market Manager
 
-ده نظام ويب لإدارة السوبر ماركت والمحلات التجارية والمخازن، مبني بـ Django ومعاه أدوات تحليل بيانات وذكاء اصطناعي عشان تقدر تتابع المبيعات والمخزون والموردين والمصروفات وصافي الربح الحقيقي من مكان واحد وبشكل عملي وسهل.
+A web-based store, inventory, and POS management system built with Django and Python. It handles daily retail operations—sales, stock batches, suppliers, expenses, and true net profit—alongside practical AI tools for restocking, offers, anomaly detection, and store Q&A.
 
----
+## Quick Start (Windows)
 
-## ⚡ التشغيل بضغطة واحدة (ويندوز)
+Double-click **`Run-Market-Manager.bat`** in the project folder:
+- Uses an existing Python 3.10+ environment (3.12 or 3.13 recommended) if compatible packages are installed, or creates `.venv` and installs dependencies once.
+- Initializes the SQLite database, default accounts, and a starter catalog (1,000+ products across 13 categories).
+- Opens `http://127.0.0.1:8000` and creates a **Market Manager** desktop shortcut.
 
-لو عايز تشغّل البرنامج على طول من غير ما تكتب أوامر، دوس دبل كليك على **`Run-Market-Manager.bat`** اللي جوه فولدر المشروع:
+See `HOW-TO-RUN.txt` for troubleshooting details.
 
-- الأول بيدوّر على Python والمكتبات عندك: لو موجودة وشغالة بيفتح بيها على طول.
-- لو مش موجودة، بيعمل بيئة خاصة بالمشروع وينزّل المكتبات مرة واحدة بس (بياخد حوالي 3 لـ 5 دقايق وبيحتاج نت).
-- أول مرة بيجهّز قاعدة البيانات وبيانات البداية وكتالوج المنتجات (أكتر من 1000 منتج مصري في 13 تصنيف)، وبعد كده بيفتح في ثواني.
-- بيفتح المتصفح لوحده على `http://127.0.0.1:8000` وبيعملك أيقونة **Market Manager** على سطح المكتب عشان تفتحه منها بعد كده.
-- عشان تقفل البرنامج: اقفل الشباك الأسود بتاع التشغيل.
+## Manual Setup
 
-> محتاج Python 3.10 أو أحدث (يفضل 3.12 أو 3.13). ولو واجهت أي مشكلة في التشغيل هتلاقي التفاصيل كلها في ملف **`HOW-TO-RUN.txt`**.
-
----
-
-## 💻 التشغيل اليدوي (Local Setup)
-
-لو حابب تشغّله بنفسك من التيرمينال:
-
-### 1. تحميل المشروع وتثبيت المكتبات
 ```bash
 git clone https://github.com/zezo3831849-dotcom/-AI-Market-.git
 cd -AI-Market-
 python -m venv .venv
 
-# تفعيل البيئة الافتراضية:
-# Windows:
-.venv\Scripts\activate
-# Linux / Mac:
-# source .venv/bin/activate
-
+# Windows: .venv\Scripts\activate
+# Linux/Mac: source .venv/bin/activate
 pip install -r requirements.txt
-```
 
-### 2. تجهيز قاعدة البيانات والبيانات الأولية
-```bash
 python manage.py migrate
 python manage.py seed_market_data
-```
-
-### 3. تشغيل السيرفر
-```bash
 python manage.py runserver 127.0.0.1:8000
 ```
-وبعدين افتح المتصفح على: `http://127.0.0.1:8000/`
 
----
+## Live Online Sharing
 
-## 🌍 المشاركة أونلاين بضغطة واحدة (Live Tunnel)
+Double-click **`Run-Shared.bat`** to expose the local server over a temporary `cloudflared` tunnel:
+- Prompts to rotate default passwords first (saved to `SHARED-PASSWORDS.txt`).
+- Downloads `cloudflared.exe` on first run and copies the public `trycloudflare.com` URL.
+- Press `Enter` in the console window to stop sharing.
 
-لو عايز تجرّب النظام مع حد تاني أو تفتحه من الموبايل برّه الشبكة:
-
-**دوس دبل كليك على `Run-Shared.bat`.**
-
-الملف ده بيعمل كل حاجة لوحده:
-1. بيتأكد من Python والمكتبات وقاعدة البيانات.
-2. بيسألك تغيّر كلمات المرور الافتراضية ولا لأ (اضغط Enter = أيوه) عشان الأمان، وبيحفظ الكلمات الجديدة في ملف `SHARED-PASSWORDS.txt`.
-3. بينزّل `cloudflared.exe` أول مرة بس (حوالي 40 ميجا).
-4. بيشغّل السيرفر ويطلعلك لينك عام زي `https://xxxxxxxxxxxx.trycloudflare.com` وينسخهولك في الكليب بورد.
-5. ولما تخلّص وتدوس Enter في الشباك بيقفل المشاركة على طول.
-
-حاجات تاخد بالك منها:
-- اللينك بيتغيّر في كل مرة تشغّل فيها المشاركة.
-- أي حد معاه اللينك يقدر يوصل لصفحة الدخول، فابعت اللينك وكلمة السر في رسالة خاصة بس.
-- لازم الجهاز يفضل شغال ومتوصل بالنت طول ما المشاركة مفتوحة.
-
-ولو حابب تتحكم في كلمات المرور من التيرمينال:
+Password helper commands:
 ```bash
-python shared_access.py --show              # تشوف حالة الحسابات
-python shared_access.py                     # تغيّر أي حساب لسه على الباسورد الافتراضي
-python shared_access.py --restore-defaults  # ترجع للباسوردات الافتراضية بعد ما تخلص
+python shared_access.py --show
+python shared_access.py
+python shared_access.py --restore-defaults
 ```
 
----
-
-## 📦 كتالوج المنتجات والمحاكاة واختبار السرعة
-
-الكتالوج اللي بينزل مع النظام فيه **أكتر من 1000 منتج مصري حقيقي** متقسمين على 13 تصنيف بالأسعار والباركودات والدفعات والرصيد الافتتاحي.
+## Catalog, Simulation & Benchmarking
 
 ```bash
-python manage.py add_more_products                  # يكمل الناقص من الكتالوج الأساسي
-python manage.py add_more_products --count 5000     # يوسّع بعروض وباكتات لحد 5000 منتج
-python manage.py add_more_products --clear          # يمسح الإضافات ويرجع للأصل
-python bench_market.py                              # يقيس سرعة الصفحات وعدد الاستعلامات
+python manage.py add_more_products               # Fill missing starter catalog items
+python manage.py add_more_products --count 5000  # Expand catalog for load testing
+python manage.py add_more_products --clear         # Remove generated items
+python bench_market.py                             # Measure page load time and query counts
 ```
 
-كمان فيه ملفات **`Run-Simulation*.bat`** لو حابب تعمل محاكاة مبيعات وأيام شغل كاملة عشان تختبر التحليلات وتقارير الذكاء الاصطناعي على بيانات شبه حقيقية.
+You can also run `Run-Simulation*.bat` to generate realistic multi-day store activity for testing reports and AI recommendations.
 
-نتايج قياس الأداء على 10,000 منتج بعد تظبيط الاستعلامات والترقيم:
+## Default Accounts
 
-| الصفحة | قبل التظبيط (1,000 منتج) | بعد التظبيط (10,000 منتج) |
-| :--- | :--- | :--- |
-| دليل المنتجات | 1.9 ثانية / 4,046 استعلام | 0.09 ثانية / 7 استعلامات |
-| الدفعات | 0.32 ثانية | 0.04 ثانية / 6 استعلامات |
-| نقطة البيع (POS) | 2.3 ثانية / 5,057 استعلام | 3.2 ثانية / 7 استعلامات |
-| لوحة التحكم | 0.02 ثانية | 0.03 ثانية |
-
----
-
-## 🔑 حسابات الدخول الأساسية
-
-| الدور | اسم المستخدم | كلمة المرور | الصلاحيات |
+| Role | Username | Password | Access |
 | :--- | :--- | :--- | :--- |
-| **المدير العام** | `admin` | بتتولّد عشوائي أول تشغيل (أو في `SHARED-PASSWORDS.txt` لو شغّلت المشاركة) | تحكم كامل في كل أقسام النظام والتقارير والإعدادات |
-| **الكاشير** | `cashier1` | بتتولّد عشوائي أول تشغيل | شاشة البيع السريع (POS) والفواتير |
-| **المحاسب** | `accountant` | بتتولّد عشوائي أول تشغيل | المصروفات، فواتير الموردين، والتقارير المالية |
+| **Admin** | `admin` | Generated on first seed (printed in terminal) | Full system access |
+| **Cashier** | `cashier1` | Generated on first seed (printed in terminal) | POS and invoices |
+| **Accountant** | `accountant` | Generated on first seed (printed in terminal) | Expenses, suppliers, financial reports |
 
-> أول مرة تشغّل فيها `seed_market_data` أو `Run-Market-Manager.bat`، الباسوردات بتتطبعلك في شاشة التيرمينال مرة واحدة؛ احفظها أو غيرها بعد ما تدخل.
+## Tech Stack
 
----
+- **Backend:** Python 3.10+, Django 5.2+
+- **Data & AI:** NumPy, Pandas, Scikit-Learn, optional Google Gemini API for the chatbot
+- **Database:** SQLite
+- **Frontend:** HTML5, CSS3, Bootstrap 5 (RTL), Chart.js, Vanilla JS, Dark/Light themes
+- **Offline POS:** `LocalStorage` queue with idempotent UUID sync
 
-## 🛠️ الأدوات والتقنيات المستخدمة
+## Core Features
 
-- **الباك إند:** Python 3.10+ و Django 5.2+
-- **تحليل البيانات والذكاء الاصطناعي:** NumPy و Pandas و Scikit-Learn (مع ربط اختياري بـ Google Gemini للمساعد الذكي لو ضفت API Key)
-- **قاعدة البيانات:** SQLite (جاهزة تشتغل على طول وممكن تتنقل لـ PostgreSQL بسهولة)
-- **الواجهة:** HTML5 و CSS3 و Bootstrap 5 RTL و Bootstrap Icons و Chart.js و Vanilla JS
-- **المظهر:** وضع ليلي ونهاري متناسقين مع حفظ اختيارك في المتصفح من غير ما الشاشة تومض
-- **الشغل أوفلاين:** حفظ الفواتير في `LocalStorage` ومزامنتها بأمان (UUID Idempotency) أول ما النت يرجع
-
----
-
-## 📋 إيه اللي موجود جوه النظام؟
-
-1. **إدارة المنتجات والدفعات:** كل منتج ممكن يكون ليه أكتر من دفعة شراء بأسعار تكلفة وتواريخ صلاحية مختلفة، مع تنبيهات قبل ما الصلاحية تخلص أو الرصيد يقل.
-2. **نقطة البيع السريعة (POS):** واجهة كاشير بتشتغل بالباركود أو البحث السريع، بتحسب الخصم والتكلفة لحظياً، وتشتغل حتى لو النت فصل وبعدين ترفع الفواتير لما يرجع.
-3. **حساب الأرباح الحقيقي:** النظام بيفصل تكلفة البضاعة المباعة (COGS) عن المصروفات التشغيلية عشان تعرف مجمل الربح وصافي الربح الفعلي من غير لخبطة.
-4. **المخزون والجرد الفعلي:** متابعة الأرصدة وحركات الوارد والمنصرف وجلسات الجرد الفعلي والتسويات.
-5. **مراقبة الباركود ومشاهدات الأسعار:** مطابقة مسحات الباركود مع الفواتير لاكتشاف الحاجات اللي اتسحبت وماتقيدتش، وكمان شاشة استعلام سعر للزبون مع قياس اهتمام الزباين بالمنتجات مقارنة بالمبيعات.
-6. **إدارة المرتجعات:** تسجيل المرتجع على الفاتورة وتحديد حالته (سليم يرجع المخزن أو تالف مايرجعش).
-7. **الموردين والتوريد الذكي:** تسجيل الموردين، مواعيد زيارات المندوبين، الصفقات الاستثنائية، وحساب الكميات المطلوبة حسب سرعة البيع اليومية ومدة التوريد.
-8. **المصروفات التشغيلية:** تسجيل فواتير الكهرباء والمياه والإيجار والمرتبات والصيانة سواء سداد كلي أو جزئي.
-9. **مركز الذكاء الاصطناعي والمساعد الذكي:**
-   - اقتراحات إعادة الطلب قبل ما البضاعة تخلص، ومراعاة المواسم (رمضان، الأعياد، المدارس، الصيف).
-   - اقتراح عروض وخصومات لتصريف السلع الراكدة أو القريبة من الانتهاء من غير ما تخسر هامش الربح.
-   - رصد الأرقام الغريبة في المصروفات أو فروق الجرد أو مسحات الباركود.
-   - مساعد ذكي (AI Chatbot) بيجاوبك من بيانات المحل الفعلية، وكل توصية من الذكاء الاصطناعي بتقف على موافقة المدير أو تعديله قبل التنفيذ.
-10. **الأمان والنسخ الاحتياطي:** أخذ نسخة احتياطية من قاعدة البيانات واستعادتها، وسجل تدقيق (Audit Log) لكل حركة حساسة، وصلاحيات واضحة لكل مستخدم.
+- **Products & Batches:** Separate product definitions from purchase batches to track multiple cost prices and expiry dates.
+- **Fast POS & Offline Mode:** Barcode-ready checkout with real-time cost/discount calculation and offline invoice syncing.
+- **Profit & Financial Tracking:** Separates COGS from operating expenses for accurate gross and net profit reporting.
+- **Inventory & Price Monitoring:** Stock movements, physical inventory counts, barcode scan vs. invoice checks, customer price-check screen, and price-interest analytics.
+- **Returns, Suppliers & Expenses:** Return handling (restockable vs. damaged), supplier visit schedules, special deals, smart purchase orders, and operating expense tracking.
+- **AI Center:** Restock suggestions, seasonal insights, smart discount offers, anomaly detection, and a store-grounded AI chatbot—all requiring manager approval before applying changes.
+- **Security & Recovery:** Role-based access control, audit logs, and one-click database backups/restores.
